@@ -117,6 +117,7 @@ public partial class MainPlugin : BasePlugin
         var player = Utilities.GetPlayerFromSlot(playerSlot);
         if(player == null || !player.IsValid)return;
 
+        GetSessionColors(playerSlot, player);
         ForgetEspHud(playerSlot);
         Helper.CheckPlayerInGlobals(player);
         ScheduleEspReconcile();
@@ -180,6 +181,7 @@ public partial class MainPlugin : BasePlugin
     public override void Unload(bool hotReload)
     {
         StopEspRuntime();
+        _sessionColors.Clear();
         DisposeEspHud();
         if (PanoramaManager.Panorama.IsInitialised) PanoramaManager.Panorama.Shutdown();
         try

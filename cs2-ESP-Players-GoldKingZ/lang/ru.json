@@ -19,9 +19,9 @@
 	"PrintToConsoleToPlayer.Give.ESP.List.Enabled": "  {0} : включён",
 	"PrintToConsoleToPlayer.Give.ESP.List.Disabled": "  {0} : выключен",
 
-	"Color.PrefsUnavailable": "{green}[ESP] {darkred}Настройки игрока ещё не загрузились. Попробуйте через несколько секунд.",
 	"Color.Custom.Cancelled": "{green}[ESP] {grey}Ввод своего цвета отменён.",
 	"Color.Custom.Invalid": "{green}[ESP] {darkred}Неверный цвет. Введите ровно 6 HEX-символов, например {lime}#12A4FF{darkred}.",
+	"Color.AppliedTemporary": "{green}[ESP] {grey}Цвет подсветки команды «{0}» изменён на {lime}{1}{grey} и сохранён временно, до выхода с сервера.",
 	"Color.Applied": "{green}[ESP] {grey}Цвет подсветки команды «{0}» изменён на {lime}{1}{grey}.",
 
 	"Color.Hud.Title": "Подсветка игроков",

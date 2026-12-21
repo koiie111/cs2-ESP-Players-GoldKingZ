@@ -24,11 +24,14 @@ static class HudTests
         Check(!Panorama.IsInitialised, "Disabled HUD installed hooks");
         config.PanoramaMenuEnabled = true;
         plugin.OnEspHudCommand(first, new());
-        Check(!Panorama.IsInitialised, "Missing preferences installed hooks");
+        var menu = Panorama.Live!;
+        Check(menu.IsOpenFor(first), "A missing preferences entry blocked the HUD");
+        Helper.Chat.Clear();
+        menu.Click(first, "esp_color_00BEFF");
+        Check(!plugin._prefs.ContainsKey(first.Slot) && Helper.Chat.SequenceEqual(["Color.AppliedTemporary"]),
+            "A temporary preset wrote to preferences or omitted its warning");
         plugin._prefs[first.Slot] = new();
         plugin._prefs[second.Slot] = new();
-        plugin.OnEspHudCommand(first, new());
-        var menu = Panorama.Live!;
         plugin.OnEspHudCommand(second, new());
         Check(menu.IsOpenFor(first) && menu.IsOpenFor(second), "Two viewers must share a handle");
 
@@ -43,6 +46,19 @@ static class HudTests
         var recipients = new CCheckTransmitInfoList { (new CCheckTransmitInfo { TransmitEntities = bits }, first) };
         plugin.Run(recipients);
         Check(!bits.Contains(21), "Initial transmit plan showed an unselected glow");
+
+        var savedFirst = plugin._prefs[first.Slot];
+        plugin._prefs.Remove(first.Slot);
+        menu.Click(first, "esp_color_00FF66");
+        Server.Flush();
+        plugin.Run(recipients);
+        Check(bits.Contains(21) && !plugin._prefs.ContainsKey(first.Slot),
+            "Losing preferences after opening the HUD did not transmit the temporary glow");
+        menu.Click(first, "esp_color_00BEFF");
+        Server.Flush();
+        plugin.Run(recipients);
+        Check(!bits.Contains(21), "Replacing a temporary color left the old glow visible");
+        plugin._prefs[first.Slot] = savedFirst;
 
         int writes = menu.Writes;
         menu.Click(first, "esp_ct");
@@ -125,6 +141,46 @@ static class HudTests
         GameTimer.OneShots.Single().Fire();
         Check(Panorama.Live == null && GameTimer.OneShots.Count == 0 && FunctionReference.Count == 1,
             "Idle HUD handle, timeout or registered callback survived cleanup");
+
+        var priorPrefs = plugin._prefs;
+        plugin._prefs = null!;
+        Helper.Chat.Clear();
+        plugin.OnEspHudCommand(second, new());
+        menu = Panorama.Live!;
+        menu.Click(second, "esp_color_00FF66");
+        menu.Click(second, "esp_t");
+        menu.Click(second, "esp_hex");
+        Check(plugin.OnColorInput(second, new("#112233")) == HookResult.Handled, "Missing API blocked HEX");
+        Server.Flush();
+        Check(plugin.GetViewerGlowColor(2, 3).ToArgb() == unchecked((int)0xFF00FF66)
+            && plugin.GetViewerGlowColor(2, 2).ToArgb() == unchecked((int)0xFF112233),
+            "Optional preferences did not update both visible colors independently");
+        Check(Helper.Chat.Count(key => key == "Color.AppliedTemporary") == 2 && !Helper.Chat.Contains("Color.Applied"),
+            "Each temporary change needs exactly one warning");
+
+        plugin._prefs = priorPrefs;
+        plugin._prefs[2].Glow_Color_CT = "#FFFFFF";
+        plugin._prefs[2].Glow_Color_T = "#F3005D";
+        Check(plugin.GetViewerGlowColor(2, 3).ToArgb() == unchecked((int)0xFF00FF66)
+            && plugin.GetViewerGlowColor(2, 2).ToArgb() == unchecked((int)0xFF112233)
+            && plugin._prefs[2].Glow_Color_CT == "#FFFFFF" && plugin._prefs[2].Glow_Color_T == "#F3005D",
+            "Late preferences overwrote a temporary selection or inherited it");
+        menu.Click(second, "esp_ct");
+        menu.Click(second, "esp_color_FFFFFF");
+        Check(plugin.GetViewerGlowColor(2, 3).ToArgb() == unchecked((int)0xFFFFFFFF)
+            && plugin.GetViewerGlowColor(2, 2).ToArgb() == unchecked((int)0xFF112233),
+            "A persistent choice did not replace only its own temporary color");
+
+        plugin.OnMapStart("next");
+        Server.Flush();
+        Check(plugin.GetViewerGlowColor(2, 2).ToArgb() == unchecked((int)0xFF112233),
+            "Map change removed a choice from a live connection");
+        Utilities.Connected[1] = new CCSPlayerController { Slot = second.Slot, EntityHandle = (202, 2) };
+        Check(plugin.GetViewerGlowColor(2, 2).ToArgb() == unchecked((int)0xFFF3005D),
+            "A recycled slot inherited another connection's temporary color");
+        plugin.OnEspClientDisconnect(second.Slot);
+        Server.Flush();
+        foreach (var timer in GameTimer.OneShots.ToArray()) timer.Fire();
 
         for (int map = 0; map < 50; map++)
         {

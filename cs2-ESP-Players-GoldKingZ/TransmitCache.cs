@@ -44,7 +44,7 @@ public partial class MainPlugin
     private bool _enemyOnly;
     private bool _disableGotv;
 
-    private ViewerColors GetViewerColors(int slot)
+    private ViewerColors GetViewerColors(int slot, CCSPlayerController? player = null)
     {
         if (!_viewerColors.TryGetValue(slot, out var cached))
             _viewerColors[slot] = cached = new ViewerColors();
@@ -55,6 +55,9 @@ public partial class MainPlugin
             ct = prefs.Glow_Color_CT;
             t = prefs.Glow_Color_T;
         }
+        var session = GetSessionColors(slot, player);
+        ct = session?.CT ?? ct;
+        t = session?.T ?? t;
         var config = Configs.Instance;
         if (!cached.Initialized || cached.CT != ct || cached.T != t
             || cached.DefaultCT != config.Glow_Color_CT || cached.DefaultT != config.Glow_Color_T)
@@ -76,9 +79,9 @@ public partial class MainPlugin
         return team == 3 ? colors.CTColor : colors.TColor;
     }
 
-    internal (int Ct, int T) GetGlowDemandColors(int slot)
+    internal (int Ct, int T) GetGlowDemandColors(CCSPlayerController player)
     {
-        var colors = GetViewerColors(slot);
+        var colors = GetViewerColors(player.Slot, player);
         return (colors.CTColor.ToArgb(), colors.TColor.ToArgb());
     }
 
@@ -187,7 +190,7 @@ public partial class MainPlugin
             int slot = viewer.Slot;
             byte team = viewer.TeamNum;
             bool hltv = viewer.IsHLTV;
-            var colors = GetViewerColors(slot);
+            var colors = GetViewerColors(slot, viewer);
             int ct = colors.CTColor.ToArgb();
             int t = colors.TColor.ToArgb();
             if (!_transmitPlans.TryGetValue(slot, out var plan))
