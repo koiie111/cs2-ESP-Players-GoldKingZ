@@ -108,6 +108,7 @@ public partial class MainPlugin
     public void OnEspClientDisconnect(int slot)
     {
         if (g_Main.Player_Data.Remove(slot, out var data)) Helper.RemoveGlowData(data);
+        _sessionColors.Remove(slot);
         ForgetViewer(slot);
         ForgetEspHud(slot);
         // The native controller may already be invalid. Reconcile surviving viewers next frame.

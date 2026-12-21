@@ -1,4 +1,5 @@
 using System.Drawing;
+using CounterStrikeSharp.API;
 using System.Globalization;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Translations;
@@ -12,6 +13,24 @@ public partial class MainPlugin
     {
         CounterTerrorist,
         Terrorist
+    }
+
+    private readonly Dictionary<int, SessionColors> _sessionColors = new();
+
+    private sealed class SessionColors(uint connection)
+    {
+        public uint Connection { get; } = connection;
+        public string? CT { get; set; }
+        public string? T { get; set; }
+    }
+
+    private SessionColors? GetSessionColors(int slot, CCSPlayerController? player = null)
+    {
+        if (!_sessionColors.TryGetValue(slot, out var colors)) return null;
+        player ??= Utilities.GetPlayerFromSlot(slot);
+        if (player is { IsValid: true } && player.EntityHandle.Raw == colors.Connection) return colors;
+        _sessionColors.Remove(slot);
+        return null;
     }
 
     private static readonly string[] PresetColors =
@@ -71,25 +90,46 @@ public partial class MainPlugin
     private bool ApplyGlowColor(CCSPlayerController player, GlowTeamChoice team, string hex, bool announce = true)
     {
         if (!_runtimeActive) return false;
-        if (_prefs == null || !_prefs.TryGetValue(player.Slot, out var prefs))
-        {
-            PrintColorMessage(player, "Color.PrefsUnavailable");
-            return false;
-        }
 
+        int slot = player.Slot;
         bool ct = team == GlowTeamChoice.CounterTerrorist;
-        if ((ct ? prefs.Glow_Color_CT : prefs.Glow_Color_T) != hex)
+        var colors = GetViewerColors(slot, player);
+        bool changed = (ct ? colors.CtHex : colors.THex) != hex;
+        var session = GetSessionColors(slot, player);
+        bool temporary;
+        if (_prefs != null && _prefs.TryGetValue(slot, out var prefs))
         {
-            var colors = GetViewerColors(player.Slot);
-            bool changed = (ct ? colors.CtHex : colors.THex) != hex;
+            temporary = false;
             if (ct) prefs.Glow_Color_CT = hex;
             else prefs.Glow_Color_T = hex;
-            if (changed) ScheduleMenuColorChange(player.Slot, ct);
+            if (session != null)
+            {
+                if (ct) session.CT = null;
+                else session.T = null;
+                if (session.CT == null && session.T == null) _sessionColors.Remove(slot);
+            }
         }
-        if (announce)
+        else
         {
-            string teamName = Localizer.ForPlayer(player, team == GlowTeamChoice.CounterTerrorist ? "Color.Hud.CT" : "Color.Hud.T");
-            Helper.AdvancedPlayerPrintToChat(player, null!, Localizer.ForPlayer(player, "Color.Applied"), teamName, hex);
+            temporary = true;
+            if (session == null)
+            {
+                session = new SessionColors(player.EntityHandle.Raw);
+                _sessionColors[slot] = session;
+                Helper.DebugMessage(_prefs == null
+                    ? "Using temporary ESP colors because the ClientPrefs API is unavailable."
+                    : "Using temporary ESP colors because player preferences are not ready.");
+            }
+            if (ct) session.CT = hex;
+            else session.T = hex;
+        }
+
+        if (changed) ScheduleMenuColorChange(slot, ct);
+        if (announce || temporary)
+        {
+            string teamName = Localizer.ForPlayer(player, ct ? "Color.Hud.CT" : "Color.Hud.T");
+            string key = temporary ? "Color.AppliedTemporary" : "Color.Applied";
+            Helper.AdvancedPlayerPrintToChat(player, null!, Localizer.ForPlayer(player, key), teamName, hex);
         }
         return true;
     }

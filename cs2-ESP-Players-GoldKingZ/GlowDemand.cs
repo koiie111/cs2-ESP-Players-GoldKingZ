@@ -20,7 +20,7 @@ internal sealed class GlowDemand
             if (viewer.IsHLTV ? config.DisableGlowOnGOTV : viewer.IsBot) continue;
             int slot = viewer.Slot;
             byte team = viewer.TeamNum;
-            var (ctColor, tColor) = plugin.GetGlowDemandColors(slot);
+            var (ctColor, tColor) = plugin.GetGlowDemandColors(viewer);
             if (!config.ShowOnlyEnemyTeam || team != 3)
                 Request(_ct, ctColor, slot);
             if (!config.ShowOnlyEnemyTeam || team != 2)

@@ -61,7 +61,9 @@ namespace ESP_Players_GoldKingZ
 
     public partial class Helper
     {
-        public static void AdvancedPlayerPrintToChat(CCSPlayerController player, CommandInfo info, string text, params object[] args) { }
+        public static readonly List<string> Chat = new();
+        public static void AdvancedPlayerPrintToChat(CCSPlayerController player, CommandInfo info, string text, params object[] args) => Chat.Add(text);
+        public static void DebugMessage(string message) { }
     }
 
     public static class StubColorExtensions

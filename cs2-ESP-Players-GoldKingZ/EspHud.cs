@@ -64,11 +64,6 @@ public partial class MainPlugin
             PrintColorMessage(player, "Color.Hud.Unavailable");
             return;
         }
-        if (_prefs == null || !_prefs.TryGetValue(player.Slot, out _))
-        {
-            PrintColorMessage(player, "Color.PrefsUnavailable");
-            return;
-        }
         if (!Panorama.IsInitialised) Panorama.Init(this);
         if (!Panorama.CanReceiveClicks)
         {
@@ -164,7 +159,7 @@ public partial class MainPlugin
             if (evt.Action == PanelAction.Restored) evt.Menu.Close(player.Slot);
             return;
         }
-        if (!evt.Menu.IsOpenFor(player) || _prefs == null || !_prefs.TryGetValue(player.Slot, out _)) return;
+        if (!evt.Menu.IsOpenFor(player)) return;
 
         if (evt.Action == PanelAction.Restored)
         {
@@ -224,7 +219,7 @@ public partial class MainPlugin
     private void DrawEspHud(CCSPlayerController player, EspHudView view, bool allowRetry = true)
     {
         if (_espHud is not { } menu) return;
-        var colors = GetViewerColors(player.Slot);
+        var colors = GetViewerColors(player.Slot, player);
         bool ct = view.Team == GlowTeamChoice.CounterTerrorist;
         string hex = ct ? colors.CtHex : colors.THex;
         bool full = view.NeedsFullDraw;
